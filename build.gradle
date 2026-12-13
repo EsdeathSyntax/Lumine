@@ -115,7 +115,7 @@ sourceSets.main.java {
     }
 }
 
-println "Enabled integrations: ${compatibilityMods.findAll { hasCompat(it) }"
+println "Enabled integrations: ${compatibilityMods.findAll { hasCompat(it) }}"
 
 
 dependencies {
