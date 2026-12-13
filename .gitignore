@@ -1,0 +1,33 @@
+/.gradle/
+/build/
+/bin/
+/out/
+/run/
+/run-server/
+/.idea/
+/.settings/
+/.classpath
+/.project
+/native/build/
+CMakeFiles/
+CMakeCache.txt
+!.env.example
+
+# Meow.
+*.log
+hs_err_pid*
+replay_pid*
+.env
+.env.*
+local.properties
+secrets.properties
+build
+
+# Meow.
+build.py
+
+# Meow.
+/build.py
+
+# Meow.
+/.zed/

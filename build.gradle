@@ -1,0 +1,200 @@
+plugins {
+    id 'java'
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+group = 'com.lumine'
+version = '0.1.1'
+base { archivesName = 'lumine' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'info'
+            mods { lumine { source sourceSets.main } }
+        }
+        client {}
+        server { args '--nogui' }
+    }
+}
+
+repositories {
+    mavenCentral()
+
+    flatDir {
+        dirs 'libs'
+    }
+
+    maven {
+        name = 'MinecraftForge'
+        url = 'https://maven.minecraftforge.net/'
+    }
+
+    maven {
+        name = 'StarT'
+        url = 'https://repo.expandium.net/releases'
+
+        content {
+            includeGroup 'com.gregtechceu.gtceu'
+        }
+    }
+
+    maven {
+        name = 'Registrate'
+        url = 'https://maven.tterrag.com/'
+
+        content {
+            includeGroup 'com.tterrag.registrate'
+        }
+    }
+
+    maven {
+        name = 'LDLib'
+        url = 'https://maven.firstdark.dev/snapshots'
+
+        content {
+            includeGroup 'com.lowdragmc.ldlib'
+        }
+    }
+
+    maven {
+        name = 'JEI'
+        url = 'https://maven.blamejared.com'
+        content {
+            includeGroup 'mezz.jei'
+        }
+    }
+
+    maven {
+        name = 'EMI'
+        url = 'https://maven.terraformersmc.com/releases'
+        content {
+            includeGroup 'dev.emi'
+        }
+    }
+}
+
+def isolatedMod = { String coordinate ->
+    fg.deobf(
+        project.dependencies.create(coordinate) {
+            transitive = false
+        }
+    )
+}
+
+def compatibilityMods = [
+    'gtceu',
+    'jei',
+    'emi'
+]
+
+def enabledCompatibility = providers
+    .gradleProperty('compat_mods')
+    .orElse('all')
+    .get()
+    .split(',')
+    .collect { it.trim().toLowerCase(Locale.ROOT) }
+    .toSet()
+
+def hasCompat = { String modId ->
+    enabledCompatibility.contains('all') ||
+    enabledCompatibility.contains(modId)
+}
+
+sourceSets.main.java {
+    compatibilityMods.each { modId ->
+        if (!hasCompat(modId)) {
+            exclude "com/lumine/compat/${modId}/**"
+        }
+    }
+}
+
+println "Enabled integrations: ${compatibilityMods.findAll { hasCompat(it) }"
+
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
+
+    if (hasCompat('gtceu')) {
+        compileOnly(fg.deobf(
+            "local:gtceu-st-1.20.1:${gtceu_version}"
+        )) {
+            transitive = false
+        }
+
+        compileOnly(isolatedMod(
+            "com.tterrag.registrate:Registrate:${registrate_version}"
+        )) {
+            transitive = false
+        }
+
+        compileOnly(isolatedMod(
+            "com.lowdragmc.ldlib:ldlib-forge-1.20.1:${ldlib_version}"
+        )) {
+            transitive = false
+        }
+    }
+
+    if (hasCompat('jei')) {
+        compileOnly fg.deobf(
+            "mezz.jei:jei-1.20.1-common-api:${jei_version}"
+        )
+
+        compileOnly fg.deobf(
+            "mezz.jei:jei-1.20.1-forge-api:${jei_version}"
+        )
+    }
+
+    if (hasCompat('emi')) {
+        compileOnly fg.deobf(
+            "dev.emi:emi-forge:${emi_version}:api"
+        )
+    }
+}
+
+def nativeBuild = layout.buildDirectory.dir('native')
+def nativeResources = layout.buildDirectory.dir('generated/luau-native')
+def nativeOs = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def nativeArch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+def osKey = nativeOs.contains('win') ? 'windows' : nativeOs.contains('mac') ? 'macos' : 'linux'
+def archKey = ['amd64','x86_64'].contains(nativeArch) ? 'x86_64' : ['aarch64','arm64'].contains(nativeArch) ? 'aarch64' : nativeArch
+def nativeFile = osKey == 'windows' ? 'lumine_jni.dll' : osKey == 'macos' ? 'liblumine_jni.dylib' : 'liblumine_jni.so'
+
+tasks.register('configureNative', Exec) {
+    inputs.files(fileTree('native'))
+    outputs.file(nativeBuild.map { it.file('CMakeCache.txt') })
+    doFirst {
+        nativeBuild.get().asFile.mkdirs()
+        environment 'JAVA_HOME', javaToolchains.launcherFor(java.toolchain).get().metadata.installationPath.asFile.absolutePath
+        commandLine 'cmake', '-S', file('native'), '-B', nativeBuild.get().asFile,
+            '-DCMAKE_BUILD_TYPE=Release'
+    }
+}
+tasks.register('buildNative', Exec) {
+    dependsOn 'configureNative'
+    inputs.files(fileTree('native'))
+    outputs.file(nativeBuild.map { it.file("out/${nativeFile}") })
+    commandLine 'cmake', '--build', nativeBuild.get().asFile, '--config', 'Release', '--target', 'lumine_jni', '--parallel', '4'
+}
+tasks.register('stageNative', Copy) {
+    dependsOn 'buildNative'
+    from(nativeBuild.map { it.dir('out') }) { include nativeFile }
+    into(nativeResources.map { it.dir("natives/${osKey}-${archKey}") })
+}
+sourceSets.main.resources.srcDir(nativeResources)
+tasks.named('processResources') { from('native/LUAU-LICENSE.txt') { into 'META-INF/licenses' } }
+tasks.named('processResources') { dependsOn 'stageNative' }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('jar') { finalizedBy 'reobfJar' }
+
+tasks.register('runtimeSmokeTest', JavaExec) {
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.lumine.RuntimeSmokeTest'
+}
