@@ -59,7 +59,7 @@ public final class VanillaRecipes {
         if (
             args.length != (op.equals("recipes.remove") ? 1 : 2)
         ) throw new IllegalArgumentException("Invalid recipe arguments");
-        ResourceLocation id = new ResourceLocation(
+        ResourceLocation id = ResourceLocation.tryParse(
             args[0].contains(":") ? args[0] : "lumine:" + args[0]
         );
         if (
@@ -82,7 +82,7 @@ public final class VanillaRecipes {
             ) throw new IllegalArgumentException(
                 "Recipe requires a serializer type"
             );
-            new ResourceLocation(json.get("type").getAsString());
+            ResourceLocation.tryParse(json.get("type").getAsString());
         } else throw new IllegalArgumentException(
             "Unknown recipe operation: " + op
         );

@@ -35,7 +35,7 @@ public final class HazardRegistry {
     ) {
         boolean tag = selector.startsWith("#");
 
-        ResourceLocation id = new ResourceLocation(
+        ResourceLocation id = ResourceLocation.tryParse(
             tag ? selector.substring(1) : selector
         );
 

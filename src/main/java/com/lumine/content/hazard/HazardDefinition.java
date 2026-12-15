@@ -44,7 +44,7 @@ public record HazardDefinition(
     ) {
         boolean tag = selector.startsWith("#");
 
-        ResourceLocation id = new ResourceLocation(
+        ResourceLocation id = ResourceLocation.tryParse(
             tag ? selector.substring(1) : selector
         );
 
@@ -58,7 +58,7 @@ public record HazardDefinition(
             number(options, "damage", 1),
             integer(options, "interval", 20),
 
-            new ResourceLocation(
+            ResourceLocation.tryParse(
                 string(options, "damageType", "minecraft:magic")
             ),
 
@@ -68,7 +68,7 @@ public record HazardDefinition(
 
             protection.isEmpty()
                 ? null
-                : new ResourceLocation(
+                : ResourceLocation.tryParse(
                       protection.startsWith("#")
                           ? protection.substring(1)
                           : protection

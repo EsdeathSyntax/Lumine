@@ -188,7 +188,9 @@ final class GTMaterialsBridge {
     }
 
     private static void build(String id, JsonObject o) {
-        Material.Builder b = new Material.Builder(new ResourceLocation(id));
+        Material.Builder b = new Material.Builder(
+            ResourceLocation.tryParse(id)
+        );
         if (o.has("displayName")) b.langValue(required(o, "displayName"));
         if (o.has("color")) b.color(color(o, "color"));
         if (o.has("secondaryColor")) b.secondaryColor(
@@ -601,7 +603,7 @@ final class GTMaterialsBridge {
 
     private static String own(String name) {
         String id = name.contains(":") ? name : "lumine:" + name;
-        ResourceLocation r = new ResourceLocation(id);
+        ResourceLocation r = ResourceLocation.tryParse(id);
         if (
             !r.getNamespace().equals("lumine") ||
             !r.getPath().matches("[a-z][a-z0-9_]{0,79}") ||
@@ -611,7 +613,7 @@ final class GTMaterialsBridge {
     }
 
     private static String reference(String name) {
-        return new ResourceLocation(
+        return ResourceLocation.tryParse(
             name.contains(":") ? name : "gtceu:" + name
         ).toString();
     }
